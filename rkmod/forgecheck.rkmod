@@ -3,6 +3,7 @@ kind: module
 meta:
   id: local.dnsforge.checkin
   name: forgecheck
+  icon: checkmark.seal.fill
   version: 1.0.0
   description: Reka 原生签到。默认每天 08:00–22:45 的每 15 分钟候选点中选一个；失败可在后续候选点重试。请在模块参数填写凭据。
 permissions:
