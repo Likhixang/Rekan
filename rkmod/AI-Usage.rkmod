@@ -1,0 +1,99 @@
+schema-version: 1
+kind: module
+meta:
+  id: rekan.ai-usage
+  name: AI Usage
+  description: 按平台展示真实配额、余额和账号状态：CLIProxyAPI、Codex2API、AxonHub、Sub2API、New API、DeepSeek、Agy
+    Tools。缺失数据不补成 100%，使用 Reka 原生面板，支持主题自适应。
+  author: Khixang Li
+  version: 1.0.0
+  icon: chart.bar.fill
+  homepage: https://github.com/Likhixang/Rekan/blob/main/markdown/AI-Usage.md
+permissions:
+  notify: false
+  api: false
+arguments:
+  PROVIDER:
+    label: 服务平台
+    description: 选择平台；旧配置中的 cliproxyapi / codex2api / axonhub 等仍兼容。
+    type: select
+    default: CLIProxyAPI
+    options:
+    - CLIProxyAPI
+    - Codex2API
+    - AxonHub
+    - Sub2API
+    - New API
+    - DeepSeek
+    - Agy Tools
+  SERVER_URL:
+    label: 服务地址
+    description: 填写手机可访问的完整 http(s) 地址，可含反代路径前缀；不自动猜端口或连接其他主机。仅 DeepSeek 留空默认官方 API。
+    type: string
+    default: ''
+  AUTH_MODE:
+    label: 凭据类型
+    description: Auto 使用各平台默认模式；管理密钥、模型调用 API Key 和用户登录令牌不能混用。各平台用法见使用说明。
+    type: select
+    default: Auto
+    options:
+    - Auto
+    - Admin
+    - API Key
+    - User
+  API_KEY:
+    label: 密钥 / 访问令牌
+    description: CLIProxyAPI 用 Management Key；Codex2API 用 Admin Key 或 API Key；其余平台按凭据类型填写。不要填写上游
+      OAuth refresh token。
+    type: secret
+  EMAIL:
+    label: 登录邮箱
+    description: AxonHub / Sub2API 用户登录时填写；已有访问令牌可留空。
+    type: string
+    default: ''
+  PASSWORD:
+    label: 登录密码
+    description: AxonHub / Sub2API 登录密码；Agy Tools 填独立 admin_password（有设置时优先于 API Key）。启用
+      MFA / 验证码时改用访问令牌。密码不缓存。
+    type: secret
+  USER_ID:
+    label: New API 用户 ID
+    description: 旧版 New API 的 User 模式可能需要，传入 New-Api-User；新版 PAT / JWT 可留空。填写正整数用户
+      ID，不是用户名。
+    type: string
+    default: ''
+  MASK_ACCOUNT:
+    label: 账号邮箱打码
+    description: 对所有尺寸的面板账号名称和邮箱统一打码。
+    type: bool
+    default: false
+  FILTER:
+    label: 过滤筛选
+    description: 按账号、邮箱、平台、模型关键字或从 1 开始的账号序号筛选；多个条件以逗号分隔。留空显示全部。
+    type: string
+    default: ''
+  PANEL_LIMIT:
+    type: number
+    default: 4
+    min: 1
+    max: 4
+    step: 1
+    label: 面板显示账号数
+    description: 其余账号和完整指标可点开详情查看，也可用 FILTER 筛选。
+script-sources:
+  main:
+    url: https://raw.githubusercontent.com/Likhixang/Rekan/main/js/AI-Usage.js
+    sha256: e2874d2db90520d6c90c9a410b7ec5719ec0b14558c44a617023e2c74d4e7820
+    interval: 300
+scripts:
+- id: ai-usage-panel
+  'on': panel
+  api: reka/1
+  source: main
+  timeout: 20
+panels:
+- id: ai-usage
+  title: AI Usage
+  icon: chart.bar.fill
+  script: ai-usage-panel
+  interval: 300
