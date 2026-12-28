@@ -2,11 +2,10 @@
 
 模块：<https://raw.githubusercontent.com/Likhixang/Rekan/main/rkmod/AppleIntelligence-Qwen.rkmod>
 
-## 安装与显示
+## 安装与配置
 
 在 Reka 的 **Tools → Modules → Add from URL** 添加模块链接，在模块 Arguments 中配置。
-启用后在 Reka 首页查看原生面板，点击面板查看完整文本详情。
-这些是 Reka 应用内面板，不是 Egern Widget DSL，也不承诺提供同款 iOS 桌面或锁屏小组件。
+本模块只注册 HTTP 请求脚本，不添加首页面板或小组件。启用后由匹配的请求触发。
 
 JS 通过模块的 `script-sources` 下载并校验 SHA-256。更新时更新整个模块，避免新脚本与旧哈希混用。
 账号、密码和 API Key 仅在本机填写，不应写进公开源码。
@@ -36,7 +35,7 @@ JS 通过模块的 `script-sources` 下载并校验 SHA-256。更新时更新整
 
 `MODEL` 留空不替换对话模型；外部检索仍按原配置独立工作。
 `SERPAPI_KEY` 留空不接管百度识图。
-模块原生状态面板只展示配置摘要，不调用模型、不上传图片，不代表网络或凭据已经验证。
+配置不会自动验证网络或凭据；运行情况请查看 Reka 的脚本日志。
 
 ## 参数
 
@@ -80,6 +79,6 @@ SerpAPI 上传保留源脚本的 500 KiB 限制。
 
 ## 验证边界
 
-协议与搜索逻辑从 Egerny 源脚本保留，只替换宿主 API 接口，并添加 Reka 原生配置面板。
+协议与搜索逻辑从 Egerny 源脚本保留，只替换宿主 API 接口和模块参数格式。
 没有 Apple 智能设备、你的模型服务凭据和 SerpAPI Key，不能声称完成端到端对话或识图验证。
 更详细的源功能说明：<https://github.com/Likhixang/Egerny/blob/main/markdown/AppleIntelligence-Qwen.md>

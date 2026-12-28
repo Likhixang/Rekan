@@ -1937,46 +1937,6 @@ async function handleRequest(ctx) {
   );
 }
 
-function panelText(value, style = "body", color = "primary") {
-  return { type: "text", text: String(value ?? ""), style, color, lines: 3 };
-}
-function panelRow(label, value, color = "primary") {
-  return { type: "hstack", spacing: 8, children: [
-    panelText(label, "caption", "secondary"), { type: "spacer" },
-    { ...panelText(value, "body", color), monospacedDigits: true },
-  ] };
-}
-function readableTime(value) {
-  return value ? new Date(value).toLocaleString() : "尚无成功更新";
-}
-
-
 export default async function (ctx) {
   return handleRequest(nativeContext(ctx));
-}
-
-// Configuration summary only: opening this panel never calls a model or uploads images.
-export function onStatus(ctx) {
-  try {
-    const cfg = readConfig(ctx.args);
-    const lens = readLensConfig(ctx.args);
-    const provider = cfg.providerUrl ? new URL(cfg.providerUrl).host : "未接管对话";
-    const state = cfg.model ? "对话已配置" : "对话交给千问";
-    const lensState = lens.apiKey ? "Google Lens 已配置" : "识图交给百度";
-    const content = [state, `服务：${provider}`, `模型：${cfg.model || "千问"}`,
-      `协议：${cfg.protocol}`, `搜索：${cfg.searchMode}`, lensState,
-      "这是配置摘要，不代表 MITM、网络或凭据已验证。"].join("\n");
-    return { title: "AppleIntelligence-Qwen", icon: "sparkles", tone: "neutral", content,
-      view: { type: "vstack", spacing: 8, children: [
-        { type: "hstack", spacing: 8, children: [
-          { type: "icon", symbol: "sparkles", color: "tide", size: 24 },
-          panelText("Apple 智能换模型", "headline"),
-        ] },
-        panelRow("对话", cfg.model || "千问"), panelRow("接口协议", cfg.protocol),
-        panelRow("搜索来源", cfg.searchMode), panelText(lensState, "caption", "secondary"),
-        panelText("需在 Reka 中启用 HTTPS 检查并信任证书。此面板不执行联网测试。", "caption", "secondary"),
-      ] } };
-  } catch (error) {
-    return { title: "AppleIntelligence-Qwen", icon: "sparkles", tone: "error", content: String(error?.message || error) };
-  }
 }

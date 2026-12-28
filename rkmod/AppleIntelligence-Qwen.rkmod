@@ -169,7 +169,7 @@ mitm:
 script-sources:
   main:
     url: https://raw.githubusercontent.com/Likhixang/Rekan/main/js/AppleIntelligence-Qwen.js
-    sha256: ab83cec1675c37e9d9c9d9372b0bd3e10a84eac7bf03c4c604a20dada3fde7be
+    sha256: 3deb537cc54490da3efd1d85271ed1ad04d4914be917dfa4d7919e8bc56c7247
     interval: 300
 scripts:
 - id: apple-intelligence-request
@@ -181,14 +181,3 @@ scripts:
   max-body-size: 4194304
   source: main
   timeout: 300
-- id: apple-intelligence-status
-  'on': panel
-  api: reka/1
-  source: main
-  entry: onStatus
-  timeout: 5
-panels:
-- id: apple-intelligence-status
-  title: AppleIntelligence-Qwen
-  icon: sparkles
-  script: apple-intelligence-status
