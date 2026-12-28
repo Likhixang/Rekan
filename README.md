@@ -35,7 +35,4 @@
 
 <ul>
   <li><a href="https://getreka.com/docs/">Reka Docs</a>: official guides and configuration reference.</li>
-  <li><a href="https://getreka.com/docs/config/modules">Native module format</a>: the <code>.rkmod</code> specification.</li>
-  <li><a href="rkmod/ForgeCheck.rkmod">ForgeCheck</a>: DNSForge daily check-in module for Reka.</li>
-  <li><a href="https://github.com/Likhixang/Egerny">Egerny</a>: companion collection for Egern.</li>
 </ul>
