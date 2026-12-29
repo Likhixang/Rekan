@@ -40,7 +40,8 @@ script-sources:
         const retryKey = "dnsforge.checkin.retry_after";
         const retryInterval = 15 * 60 * 1000;
         const store = reka.store;
-        if (store.get(doneKey) === dayKey) return;
+        const scheduled = ctx.script.on === "cron";
+        if (scheduled && store.get(doneKey) === dayKey) return;
 
         function parseField(field, min, max) {
           const values = new Set();
@@ -133,7 +134,6 @@ script-sources:
 
         let claimed = false;
         try {
-          const scheduled = ctx.script.on === "cron";
           const cron = String(ctx.args.CRON || defaultCron).trim();
           const defaultSchedule = scheduled && cron === defaultCron;
           if (scheduled) {
@@ -148,31 +148,44 @@ script-sources:
           }
           // Short-lived best-effort claim; a killed run will not block the entire day.
           // Store get/set is not an atomic cross-run lock.
-          if (store.get(doneKey) === dayKey || Number(store.get(claimKey) || 0) > Date.now()) return;
+          if (scheduled && store.get(doneKey) === dayKey) return;
+          if (Number(store.get(claimKey) || 0) > Date.now()) {
+            if (!scheduled) reka.notify({ title: "DNSForge 签到", body: "已有签到任务运行中，请稍后重试。" });
+            return;
+          }
           store.set(claimKey, String(Date.now() + 180000));
           claimed = true;
           if (defaultSchedule) store.set(retryKey, String(Date.now() + retryInterval));
-          const initialRefreshToken = store.get(tokenKey) || ctx.args.REFRESH_TOKEN;
           let tokenData;
-          if (initialRefreshToken) {
+          let usedRefreshToken;
+          for (const candidate of new Set([store.get(tokenKey), ctx.args.REFRESH_TOKEN])) {
+            if (!candidate) continue;
             try {
               tokenData = await request("/auth/refresh", {
-                method: "POST", json: { refresh_token: initialRefreshToken }
+                method: "POST", json: { refresh_token: candidate }
               });
+              usedRefreshToken = candidate;
+              break;
             } catch (error) {
               if (error.status !== 401 && error.status !== 403) throw error;
-              tokenData = await login();
             }
-          } else tokenData = await login();
+          }
+          if (!tokenData) tokenData = await login();
           if (!tokenData.access_token) throw new Error("获取登录态失败：响应中没有 access_token");
-          const refreshToken = tokenData.refresh_token || initialRefreshToken;
+          const refreshToken = tokenData.refresh_token || usedRefreshToken;
           if (refreshToken) store.set(tokenKey, refreshToken);
           const headers = { Authorization: `Bearer ${tokenData.access_token}` };
           const status = await request("/me/checkin", { headers });
+          if (typeof status.enabled !== "boolean") {
+            throw new Error("签到状态响应中缺少 enabled 布尔值");
+          }
           if (!status.enabled) {
             store.set(doneKey, dayKey);
             reka.notify({ title: "DNSForge 签到未执行", body: "该账号当前未启用每日签到。" });
             return;
+          }
+          if (typeof status.checked_today !== "boolean") {
+            throw new Error("签到状态响应中缺少 checked_today 布尔值");
           }
           if (status.checked_today) {
             store.set(doneKey, dayKey);
