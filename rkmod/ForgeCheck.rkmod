@@ -4,8 +4,8 @@ meta:
   id: local.dnsforge.checkin
   name: ForgeCheck
   icon: checkmark.seal.fill
-  version: 1.0.0
-  description: Reka 原生签到。默认每天 08:00–22:45 的每 15 分钟候选点中选一个；失败可在后续候选点重试。请在模块参数填写凭据。
+  version: 1.1.0
+  description: Reka 原生签到。默认每天 08:00–22:59 随机到秒；失败至少间隔 15 分钟重试。请在模块参数填写凭据。
 permissions:
   fetch:
   - adguardhome.lv10.ren
@@ -13,7 +13,7 @@ permissions:
 arguments:
   CRON:
     type: string
-    default: '*/15 8-22 * * *'
+    default: '* 8-22 * * *'
     label: 候选运行时间（五字段 Cron）
   REFRESH_TOKEN:
     type: secret
@@ -35,6 +35,10 @@ script-sources:
         const doneKey = "dnsforge.checkin.done_date";
         const claimKey = "dnsforge.checkin.claim_until";
         const tokenKey = "dnsforge.refresh_token";
+        const defaultCron = "* 8-22 * * *";
+        const planKey = "dnsforge.checkin.plan";
+        const retryKey = "dnsforge.checkin.retry_after";
+        const retryInterval = 15 * 60 * 1000;
         const store = reka.store;
         if (store.get(doneKey) === dayKey) return;
 
@@ -62,6 +66,9 @@ script-sources:
         }
 
         function dailyTarget(cron) {
+          const prefix = `${dayKey}|${cron}|`;
+          const saved = store.get(planKey);
+          if (saved && saved.startsWith(prefix)) return Number(saved.slice(prefix.length));
           const fields = cron.trim().split(/\s+/);
           if (fields.length !== 5) throw new Error("CRON 必须是五字段表达式：分 时 日 月 周");
           const [minuteField, hourField, dayField, monthField, weekdayField] = fields;
@@ -85,19 +92,13 @@ script-sources:
           const candidates = [];
           for (const hour of hours) for (const minute of minutes) candidates.push(hour * 60 + minute);
           candidates.sort((a, b) => a - b);
-          const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-          const cycleDay = ((dayNumber % 30) + 30) % 30;
-          let seed = 2166136261;
-          const text = `${cron}|${cycleDay}`;
-          for (let i = 0; i < text.length; i++) {
-            seed ^= text.charCodeAt(i);
-            seed = Math.imul(seed, 16777619);
-          }
-          let value = ((seed >>> 0) + 0x6d2b79f5) >>> 0;
-          value = Math.imul(value ^ (value >>> 15), value | 1);
-          value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-          const random = ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-          return candidates[Math.floor(random * candidates.length)];
+          const minute = candidates[Math.floor(Math.random() * candidates.length)];
+          const second = cron === defaultCron ? Math.floor(Math.random() * 60) : 0;
+          const target = minute * 60 + second;
+          store.set(planKey, `${prefix}${target}`);
+          const time = [Math.floor(minute / 60), minute % 60, second].map(n => String(n).padStart(2, "0")).join(":");
+          console.log(`DNSForge 今日计划签到：${time}`);
+          return target;
         }
 
         const base = "https://adguardhome.lv10.ren/api/v1";
@@ -132,16 +133,25 @@ script-sources:
 
         let claimed = false;
         try {
-          if (ctx.script.on === "cron") {
-            const cron = String(ctx.args.CRON || "").trim();
+          const scheduled = ctx.script.on === "cron";
+          const cron = String(ctx.args.CRON || defaultCron).trim();
+          const defaultSchedule = scheduled && cron === defaultCron;
+          if (scheduled) {
+            if (defaultSchedule && Number(store.get(retryKey) || 0) > Date.now()) return;
             const target = dailyTarget(cron);
-            if (target === null || now.getHours() * 60 + now.getMinutes() < target) return;
+            const current = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+            if (target === null) return;
+            if (current < target) {
+              if (!defaultSchedule || Math.floor(current / 60) !== Math.floor(target / 60)) return;
+              await reka.sleep((target - current) * 1000 - now.getMilliseconds());
+            }
           }
           // Short-lived best-effort claim; a killed run will not block the entire day.
           // Store get/set is not an atomic cross-run lock.
           if (store.get(doneKey) === dayKey || Number(store.get(claimKey) || 0) > Date.now()) return;
           store.set(claimKey, String(Date.now() + 180000));
           claimed = true;
+          if (defaultSchedule) store.set(retryKey, String(Date.now() + retryInterval));
           const initialRefreshToken = store.get(tokenKey) || ctx.args.REFRESH_TOKEN;
           let tokenData;
           if (initialRefreshToken) {
@@ -190,7 +200,7 @@ scripts:
   api: reka/1
   cron: $arg.CRON
   source: checkin
-  timeout: 120
+  timeout: 180
 - id: dnsforge-manual
   name: DNSForge 手动签到
   'on': manual
