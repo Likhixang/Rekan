@@ -2,95 +2,91 @@ schema-version: 1
 kind: module
 meta:
   id: rekan.ippanel
-  name: IPPanel · IPinfo Lite
-  description: 按策略组查询实际出口 IP、国家／地区、大洲和 ASN。独立面板，不改写 Reka 的内置出口探测。
+  name: IPPanel · IPinfo Lite → Trace
+  description: 将指定的 IPinfo Lite HTTPS 响应转换为 Cloudflare Trace 风格的纯文本，供 Reka 内置出口 IP 查询测试。不创建独立面板。
   author: Khixang Li
-  version: 0.1.0
+  version: 0.2.0
   icon: globe
 permissions:
-  fetch:
-    - api.ipinfo.io
+  fetch: false
   notify: false
   api: false
 arguments:
   IPINFO_TOKEN:
     type: secret
     label: IPinfo Token
-    description: 在这里填入 IPinfo Lite Token，不要填进探测网址。
-  Proxy:
-    type: policy
-    default: direct
-    label: 主探测策略
-    description: 选择要测试的策略组。保留默认值则查询直连出口。
-  GROUPS:
-    type: string
-    default: ''
-    label: 其他策略组（可选）
-    description: 按组名填写，用逗号分隔，含主策略最多探测 8 组。
+    description: 填写 IPinfo Lite Token。出口 IP 查询网址使用 https://api.ipinfo.io/lite/me?reka=ip-panel，不要在网址中加 Token。
+mitm:
+  hostnames:
+    - api.ipinfo.io
 scripts:
-  - id: ippanel
-    'on': panel
+  - id: ipinfo-trace-auth
+    name: IPinfo Trace · 请求认证
+    'on': http-request
     api: reka/1
-    timeout: 20
+    match:
+      url: '^https://api\.ipinfo\.io/lite/me\?reka=ip-panel$'
+      method: [GET]
     code: |
       // SPDX-License-Identifier: LicenseRef-MITNC-1.0
-      const endpoint = 'https://api.ipinfo.io/lite/me';
-
-      async function query(token, policy) {
-        try {
-          const response = await reka.fetch(endpoint, {
-            policy,
-            redirect: 'error',
-            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      export default function (ctx) {
+        const token = String(ctx.args?.IPINFO_TOKEN ?? '').trim();
+        if (!token) {
+          console.log('IPPanel: no IPinfo Lite Token configured');
+          return reka.respond({
+            status: 400,
+            headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+            body: 'Configure IPINFO_TOKEN in the IPPanel module arguments.\n',
           });
-          if (response.status === 401 || response.status === 403) {
-            return { policy, error: `HTTP ${response.status}：请检查 Token 和此策略的访问权限` };
-          }
-          if (response.status !== 200) return { policy, error: `HTTP ${response.status}` };
-          const data = await response.json();
-          if (typeof data?.ip !== 'string' || !data.ip.trim()) {
-            return { policy, error: 'IPinfo Lite 未返回出口 IP' };
-          }
-          return { policy, data };
-        } catch {
-          return { policy, error: '请求或解析失败，请检查策略连通性' };
         }
-      }
-
-      export default async function (ctx) {
-        const args = ctx.args ?? {};
-        const token = String(args.IPINFO_TOKEN ?? '').trim();
-        if (!token) return { content: '请在模块「参数」中填写 IPinfo Lite Token。', tone: 'warn' };
-
-        const primary = String(args.Proxy ?? 'direct').trim() || 'direct';
-        const extra = String(args.GROUPS ?? '').split(/[,，\n]+/).map((name) => name.trim());
-        const policies = [...new Set([primary, ...extra].filter(Boolean))].slice(0, 8);
-        const results = await Promise.all(policies.map((policy) => query(token, policy)));
-        const report = [];
-        const cards = results.map(({ policy, data, error }, i) => {
-          const label = policy === 'direct' ? 'DIRECT（直连）' : policy;
-          const id = `policy-${i + 1}`;
-          if (error) {
-            report.push(`${label}\n${error}`);
-            return { id, label, value: '探测失败', detail: error, tone: 'error' };
-          }
-          const country = data.country && data.country_code
-            ? `${data.country}（${data.country_code}）` : data.country || data.country_code;
-          const summary = [country, data.asn].filter(Boolean).join(' · ');
-          const detail = [data.continent, data.as_name, data.as_domain].filter(Boolean).join(' · ');
-          report.push([label, data.ip, summary, detail].filter(Boolean).join('\n'));
-          return { id, label, value: data.ip, subtitle: summary, detail, tone: 'good' };
-        });
-        const successes = results.filter(({ data }) => data).length;
+        console.log('IPPanel: probe request matched');
         return {
-          content: report.join('\n\n'),
-          cards,
-          layout: 'list',
-          tone: successes === results.length ? 'good' : successes ? 'warn' : 'error',
+          headers: {
+            authorization: `Bearer ${token}`,
+            accept: 'application/json',
+            'accept-encoding': 'identity',
+          },
         };
       }
-panels:
-  - id: ippanel
-    title: IPPanel · IPinfo Lite
-    icon: globe
-    script: ippanel
+  - id: ipinfo-trace-response
+    name: IPinfo Trace · 响应改写
+    'on': http-response
+    api: reka/1
+    match:
+      url: '^https://api\.ipinfo\.io/lite/me\?reka=ip-panel$'
+      method: [GET]
+    body: text
+    code: |
+      // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+      export default function (ctx) {
+        const { status, body } = ctx.response;
+        if (status !== 200) {
+          console.log(`IPPanel: upstream HTTP ${status}; left unchanged`);
+          return null;
+        }
+        let data;
+        try {
+          data = JSON.parse(body);
+        } catch {
+          console.log('IPPanel: expected IPinfo JSON; left unchanged');
+          return null;
+        }
+        const ip = typeof data?.ip === 'string' ? data.ip.trim() : '';
+        if (!/^[0-9a-f:.]+$/i.test(ip) || !/[.:]/.test(ip)) {
+          console.log('IPPanel: no usable IP in upstream JSON; left unchanged');
+          return null;
+        }
+        const country = typeof data.country_code === 'string' ? data.country_code.trim() : '';
+        const lines = [`ip=${ip}`];
+        if (/^[a-z]{2}$/i.test(country)) lines.push(`loc=${country.toUpperCase()}`);
+        console.log('IPPanel: response rewritten as Trace');
+        return {
+          headers: {
+            'content-type': 'text/plain; charset=utf-8',
+            'content-encoding': null,
+            'content-length': null,
+            'cache-control': 'no-store',
+          },
+          body: lines.join('\n') + '\n',
+        };
+      }
