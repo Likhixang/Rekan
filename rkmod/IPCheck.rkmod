@@ -3,9 +3,9 @@ kind: module
 meta:
   id: rekan.ipcheck
   name: IPCheck
-  description: 使用 IPQry 查询出口 IP、归属和分来源风险分，不计算均分。
+  description: 使用 IPQry 查询出口 IP、归属和纯净度，与 NamePure 采用相同评分口径。
   author: Khixang Li
-  version: 1.1.0
+  version: 1.2.0
   icon: checkmark.shield.fill
   homepage: https://github.com/Likhixang/Rekan/blob/main/markdown/IPCheck.md
 permissions:
@@ -18,7 +18,7 @@ arguments:
     type: policy
     default: direct
     label: 检测策略
-    description: 两次 IPQry 请求均走此策略。
+    description: 所有 IPQry 请求均走此策略。
   MarkIP:
     label: IP 打码
     description: 仅对显示的出口 IP 打码，不影响查询。
@@ -27,14 +27,14 @@ arguments:
 script-sources:
   main:
     url: https://raw.githubusercontent.com/Likhixang/Rekan/main/js/IPCheck.js
-    sha256: 4fcab995a37d48e28de3a1a908d50ad3d66dc6ee3ae0fcccf29239f3392d4327
+    sha256: 8c07ac502903bef2b945a4a4730c7298b6f467e232f2e8698930f5ffcf22022d
     interval: 300
 scripts:
   - id: ipcheck-panel
     'on': panel
     api: reka/1
     source: main
-    timeout: 20
+    timeout: 30
 panels:
   - id: ipcheck
     title: IPCheck
