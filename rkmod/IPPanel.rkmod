@@ -13,7 +13,7 @@ permissions:
   api: false
 arguments:
   IPINFO_TOKEN:
-    type: secret
+    type: string
     label: IPinfo Token
     description: 填写 IPinfo Lite Token。出口 IP 查询网址使用 https://api.ipinfo.io/lite/me?reka=ip-panel，不要在网址中加 Token。
 mitm:

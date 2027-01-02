@@ -25,7 +25,7 @@ arguments:
   API_KEY:
     label: 密钥
     description: Bearer 密钥；本地网关留空。
-    type: secret
+    type: string
   PROTOCOL:
     label: 接口协议
     description: chat：/v1/chat/completions；responses：/v1/responses。换协议会同时改请求路径和请求体。
@@ -66,7 +66,7 @@ arguments:
   SEARCH_KEY:
     label: 检索密钥
     description: Tavily 的 key；SerpAPI 直接用的识图密钥。
-    type: secret
+    type: string
   SEARCH_JUDGE:
     label: 先判断再搜
     description: Tavily / SerpAPI 先用模型判断是否需要联网。
@@ -110,7 +110,7 @@ arguments:
   SERPAPI_KEY:
     label: SerpAPI 密钥
     description: SerpAPI 密钥；留空走百度识图。
-    type: secret
+    type: string
   HL:
     label: 识图语言
     description: Google 语言代码，默认 zh-cn。

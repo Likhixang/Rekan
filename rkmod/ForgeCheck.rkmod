@@ -16,13 +16,13 @@ arguments:
     default: '* 8-22 * * *'
     label: 候选运行时间（五字段 Cron）
   REFRESH_TOKEN:
-    type: secret
+    type: string
     label: 刷新令牌（可选）
   USERNAME:
     type: string
     label: 用户名（令牌无效时用于登录）
   PASSWORD:
-    type: secret
+    type: string
     label: 密码（令牌无效时用于登录）
 script-sources:
   checkin:
