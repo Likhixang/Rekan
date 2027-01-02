@@ -3,13 +3,12 @@ kind: module
 meta:
   id: rekan.ippanel
   name: IPPanel · IPinfo Lite → Trace
-  description: 将 IPinfo Lite 的出口 IP 和国家码转换为 Trace 文本，并在出口 IP 一致且 IPPure 有评分时附加风险分（如 US·41）。不创建独立面板。
+  description: 将指定的 IPinfo Lite HTTPS 响应转换为 Cloudflare Trace 风格的纯文本，供 Reka 内置出口 IP 查询测试。不创建独立面板。
   author: Khixang Li
-  version: 0.3.0
+  version: 0.2.0
   icon: globe
 permissions:
-  fetch:
-    - my.ippure.com
+  fetch: false
   notify: false
   api: false
 arguments:
@@ -59,24 +58,7 @@ scripts:
     body: text
     code: |
       // SPDX-License-Identifier: LicenseRef-MITNC-1.0
-      async function riskSuffix(ip) {
-        // IPPure only scores IPv4. Never attach a score for a different exit IP.
-        if (ip.includes(':')) return '';
-        try {
-          const response = await reka.fetch('https://my.ippure.com/v1/info', {
-            headers: { accept: 'application/json' },
-          });
-          if (!response.ok) return '';
-          const data = await response.json();
-          const score = data?.fraudScore;
-          return data?.ip === ip && Number.isFinite(score) && score >= 0 && score <= 100
-            ? `·${score}` : '';
-        } catch {
-          return '';
-        }
-      }
-
-      export default async function (ctx) {
+      export default function (ctx) {
         const { status, body } = ctx.response;
         if (status !== 200) {
           console.log(`IPPanel: upstream HTTP ${status}; left unchanged`);
@@ -96,10 +78,7 @@ scripts:
         }
         const country = typeof data.country_code === 'string' ? data.country_code.trim() : '';
         const lines = [`ip=${ip}`];
-        if (/^[a-z]{2}$/i.test(country)) {
-          const suffix = await Promise.race([riskSuffix(ip), reka.sleep(2000).then(() => '')]);
-          lines.push(`loc=${country.toUpperCase()}${suffix}`);
-        }
+        if (/^[a-z]{2}$/i.test(country)) lines.push(`loc=${country.toUpperCase()}`);
         console.log('IPPanel: response rewritten as Trace');
         return {
           headers: {
